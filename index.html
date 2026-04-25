@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Connection - Final Failure</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: radial-gradient(circle at center, #1b262c 0%, #0f4c75 100%);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            margin: 0;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .status-box {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            padding: 15px;
+            height: 190px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.85rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: none;
+        }
+
+        .btn-connect {
+            background: #3282b8;
+            border: none;
+            border-radius: 12px;
+            padding: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(50, 130, 184, 0.3);
+        }
+
+        .btn-connect:hover:not(:disabled) {
+            background: #bbe1fa;
+            color: #1b262c;
+            transform: translateY(-2px);
+        }
+
+        /* สถานะล้มเหลว */
+        .btn-failed {
+            background: #e63946 !important;
+            box-shadow: 0 4px 15px rgba(230, 57, 70, 0.4) !important;
+        }
+
+        .text-success-bright { color: #2ecc71; font-weight: bold; }
+        .text-error { color: #ff4d4d; font-weight: bold; }
+
+        .status-box::-webkit-scrollbar { width: 4px; }
+        .status-box::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); }
+    </style>
+</head>
+<body>
+
+    <div class="container d-flex justify-content-center px-3">
+        <div class="glass-card text-center">
+            <div class="mb-4">
+                <i id="mainIcon" class="fas fa-shield-halved fa-3x text-info"></i>
+            </div>
+            <h3 class="fw-bold mb-1">Proxy Connector</h3>
+            <p class="text-white-50 mb-4 small">Connect to Panel</p>
+
+            <button id="connectBtn" class="btn btn-connect w-100 text-white mb-3">
+                <i class="fas fa-link me-2"></i> Connect Proxy
+            </button>
+
+            <div id="statusContainer" class="status-box text-start">
+                <div id="logs"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const btn = document.getElementById('connectBtn');
+        const container = document.getElementById('statusContainer');
+        const logs = document.getElementById('logs');
+        const mainIcon = document.getElementById('mainIcon');
+
+        const steps = [
+            { msg: "Checking for Root Certificate...", type: "info" },
+            { msg: "Installing SSL Certificate (CA)...", type: "info" },
+            { msg: "Certificate installed successfully!", type: "success" },
+            { msg: "-------------------------------", type: "sep" },
+            { msg: "Attempting to reach proxy server...", type: "info" },
+            { msg: "Requesting handshake from 10.0.8.1...", type: "info" },
+            { msg: "Validating SSL Certificates...", type: "info" },
+            { msg: "Applying Proxy Tunneling...", type: "info" },
+            { msg: "Waiting for server response...", type: "info" }
+        ];
+
+        btn.addEventListener('click', function() {
+            // Reset UI
+            btn.disabled = true;
+            btn.classList.remove('btn-failed');
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Connecting...';
+            container.style.display = 'block';
+            logs.innerHTML = "";
+            mainIcon.style.color = ""; // Reset icon color
+
+            let i = 0;
+            const timer = setInterval(() => {
+                if (i < steps.length) {
+                    const div = document.createElement('div');
+                    div.className = "mb-1";
+                    
+                    if (steps[i].type === "success") {
+                        div.innerHTML = `<span class="text-success-bright"><i class="fas fa-check-circle"></i> ${steps[i].msg}</span>`;
+                    } else if (steps[i].type === "sep") {
+                        div.innerHTML = `<span class="text-white-50">${steps[i].msg}</span>`;
+                    } else {
+                        div.innerHTML = `<span class="text-info">#</span> ${steps[i].msg}`;
+                    }
+                    
+                    logs.appendChild(div);
+                    container.scrollTop = container.scrollHeight;
+                    i++;
+                } else {
+                    clearInterval(timer);
+                    
+                    // สิ้นสุดด้วยความล้มเหลวในตอนท้าย
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = "mt-2 text-error";
+                    errorDiv.innerHTML = `<i class="fas fa-times-circle me-1"></i> [CRITICAL] Connection Timeout: Proxy did not respond.`;
+                    logs.appendChild(errorDiv);
+                    
+                    // ปรับแต่งปุ่มและไอคอนเมื่อ Failed
+                    btn.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i> Failed: Connection Error';
+                    btn.classList.add('btn-failed');
+                    
+                    mainIcon.classList.remove('text-info');
+                    mainIcon.style.color = '#ff4d4d'; // เปลี่ยนโล่เป็นสีแดง
+                    
+                    container.scrollTop = container.scrollHeight;
+                }
+            }, 900);
+        });
+    </script>
+</body>
+</html>
